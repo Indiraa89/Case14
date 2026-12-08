@@ -93,7 +93,7 @@
 
 | Баған | Түрі | Шектеулер | Сипаттама |
 |---|---|---|---|
-| country_id | INTEGER (identity) | PK | Елдің бірегей нөмірі |
+| country_id | SERIAL | PK | Елдің бірегей нөмірі |
 | country_name | VARCHAR(60) | NOT NULL; UNIQUE | Ағылшын тіліндегі атауы |
 | iso_code | CHAR(2) | NOT NULL; UNIQUE | ISO 3166-1 alpha-2 коды |
 | continent | VARCHAR(20) | NOT NULL; CHECK (continent IN ('Asia', 'Europe', 'Africa')) | Құрлық |
@@ -107,7 +107,7 @@
 
 | Баған | Түрі | Шектеулер | Сипаттама |
 |---|---|---|---|
-| airline_id | INTEGER (identity) | PK | Авиакомпания нөмірі |
+| airline_id | SERIAL | PK | Авиакомпания нөмірі |
 | airline_name | VARCHAR(60) | NOT NULL; UNIQUE | Атауы |
 | iata_code | CHAR(2) | NOT NULL; UNIQUE | IATA екі әріпті коды |
 | country_id | INTEGER | FK → countries.country_id; NOT NULL | Тіркелген елі |
@@ -120,7 +120,7 @@
 
 | Баған | Түрі | Шектеулер | Сипаттама |
 |---|---|---|---|
-| destination_id | INTEGER (identity) | PK | Бағыт нөмірі |
+| destination_id | SERIAL | PK | Бағыт нөмірі |
 | country_id | INTEGER | FK → countries.country_id; NOT NULL | Бағыт орналасқан ел |
 | destination_name | VARCHAR(80) | NOT NULL | Атауы |
 | destination_type | VARCHAR(20) | NOT NULL; CHECK (destination_type IN ('beach_resort', 'city', 'island', 'mountain', 'cultural_site')) | Бағыт түрі |
@@ -137,7 +137,7 @@
 
 | Баған | Түрі | Шектеулер | Сипаттама |
 |---|---|---|---|
-| hotel_id | INTEGER (identity) | PK | Қонақүй нөмірі |
+| hotel_id | SERIAL | PK | Қонақүй нөмірі |
 | destination_id | INTEGER | FK → destinations.destination_id; NOT NULL | Орналасқан бағыты |
 | hotel_name | VARCHAR(100) | NOT NULL; UNIQUE | Атауы (ойдан шығарылған) |
 | star_rating | SMALLINT | NOT NULL; CHECK (star_rating BETWEEN 1 AND 5) | Жұлдыз саны |
@@ -154,7 +154,7 @@
 
 | Баған | Түрі | Шектеулер | Сипаттама |
 |---|---|---|---|
-| package_id | INTEGER (identity) | PK | Турпакет нөмірі |
+| package_id | SERIAL | PK | Турпакет нөмірі |
 | package_name | VARCHAR(120) | NOT NULL; UNIQUE | Атауы |
 | destination_id | INTEGER | FK → destinations.destination_id; NOT NULL | Негізгі бағыты |
 | tour_type | VARCHAR(20) | NOT NULL; CHECK (tour_type IN ('beach', 'cultural', 'city_break', 'adventure', 'wellness', 'ski')) | Тур түрі |
@@ -186,7 +186,7 @@
 
 | Баған | Түрі | Шектеулер | Сипаттама |
 |---|---|---|---|
-| transport_id | INTEGER (identity) | PK | Көлік нөмірі |
+| transport_id | SERIAL | PK | Көлік нөмірі |
 | country_id | INTEGER | FK → countries.country_id; NOT NULL | Қызмет көрсететін ел |
 | transport_type | VARCHAR(15) | NOT NULL; CHECK (transport_type IN ('bus', 'minibus', 'van', 'car', 'train', 'boat')) | Көлік түрі |
 | provider_name | VARCHAR(100) | NOT NULL | Тасымалдаушы |
@@ -203,7 +203,7 @@
 
 | Баған | Түрі | Шектеулер | Сипаттама |
 |---|---|---|---|
-| guide_id | INTEGER (identity) | PK | Гид нөмірі |
+| guide_id | SERIAL | PK | Гид нөмірі |
 | full_name | VARCHAR(100) | NOT NULL | Аты-жөні |
 | country_id | INTEGER | FK → countries.country_id; NOT NULL | Тұрақты жұмыс істейтін елі |
 | primary_language | VARCHAR(20) | NOT NULL | Негізгі тіл |
@@ -223,7 +223,7 @@
 
 | Баған | Түрі | Шектеулер | Сипаттама |
 |---|---|---|---|
-| flight_id | INTEGER (identity) | PK | Рейс нөмірі |
+| flight_id | SERIAL | PK | Рейс нөмірі |
 | flight_number | VARCHAR(8) | NOT NULL | Рейс коды |
 | airline_id | INTEGER | FK → airlines.airline_id; NOT NULL | Авиакомпания |
 | origin_destination_id | INTEGER | FK → destinations.destination_id; NOT NULL | Ұшып шығу пункті |
@@ -243,7 +243,7 @@
 
 | Баған | Түрі | Шектеулер | Сипаттама |
 |---|---|---|---|
-| tour_id | INTEGER (identity) | PK | Тур нөмірі |
+| tour_id | SERIAL | PK | Тур нөмірі |
 | package_id | INTEGER | FK → tour_packages.package_id; NOT NULL | Турпакет |
 | transport_id | INTEGER | FK → transport.transport_id; NOT NULL | Жергілікті көлік |
 | outbound_flight_id | INTEGER | FK → flights.flight_id; NOT NULL; UNIQUE | Бару рейсі |
@@ -276,7 +276,7 @@
 
 | Баған | Түрі | Шектеулер | Сипаттама |
 |---|---|---|---|
-| client_id | INTEGER (identity) | PK | Клиент нөмірі |
+| client_id | SERIAL | PK | Клиент нөмірі |
 | first_name | VARCHAR(40) | NOT NULL | Аты |
 | last_name | VARCHAR(50) | NOT NULL | Тегі |
 | gender | CHAR(1) | NOT NULL; CHECK (gender IN ('M', 'F')) | Жынысы (M/F) |
@@ -295,7 +295,7 @@
 
 | Баған | Түрі | Шектеулер | Сипаттама |
 |---|---|---|---|
-| discount_id | INTEGER (identity) | PK | Жеңілдік нөмірі |
+| discount_id | SERIAL | PK | Жеңілдік нөмірі |
 | discount_code | VARCHAR(20) | NOT NULL; UNIQUE | Промокод |
 | discount_name | VARCHAR(80) | NOT NULL | Атауы |
 | discount_type | VARCHAR(10) | NOT NULL; CHECK (discount_type IN ('percent', 'fixed')) | Түрі: percent немесе fixed |
@@ -314,7 +314,7 @@
 
 | Баған | Түрі | Шектеулер | Сипаттама |
 |---|---|---|---|
-| booking_id | INTEGER (identity) | PK | Брондау нөмірі |
+| booking_id | SERIAL | PK | Брондау нөмірі |
 | client_id | INTEGER | FK → clients.client_id; NOT NULL | Брондаған клиент |
 | tour_id | INTEGER | FK → tours.tour_id; NOT NULL | Тур |
 | discount_id | INTEGER | FK → discounts.discount_id | Қолданылған жеңілдік |
@@ -333,7 +333,7 @@
 
 | Баған | Түрі | Шектеулер | Сипаттама |
 |---|---|---|---|
-| participant_id | INTEGER (identity) | PK | Жазба нөмірі |
+| participant_id | SERIAL | PK | Жазба нөмірі |
 | booking_id | INTEGER | FK → bookings.booking_id; NOT NULL | Брондау |
 | client_id | INTEGER | FK → clients.client_id; NOT NULL | Жолаушы |
 | traveler_type | VARCHAR(10) | NOT NULL; CHECK (traveler_type IN ('adult', 'child', 'infant')) | Жолаушы түрі |
@@ -349,7 +349,7 @@
 
 | Баған | Түрі | Шектеулер | Сипаттама |
 |---|---|---|---|
-| payment_id | INTEGER (identity) | PK | Төлем нөмірі |
+| payment_id | SERIAL | PK | Төлем нөмірі |
 | booking_id | INTEGER | FK → bookings.booking_id; NOT NULL | Брондау |
 | payment_date | DATE | NOT NULL | Төлем күні |
 | amount | NUMERIC(12,2) | NOT NULL; CHECK (amount > 0) | Сома |
@@ -366,7 +366,7 @@
 
 | Баған | Түрі | Шектеулер | Сипаттама |
 |---|---|---|---|
-| insurance_id | INTEGER (identity) | PK | Полис жазбасының нөмірі |
+| insurance_id | SERIAL | PK | Полис жазбасының нөмірі |
 | booking_id | INTEGER | FK → bookings.booking_id; NOT NULL; UNIQUE | Брондау |
 | insurer_name | VARCHAR(60) | NOT NULL | Сақтандырушы (ойдан шығарылған) |
 | plan_type | VARCHAR(10) | NOT NULL; CHECK (plan_type IN ('basic', 'standard', 'premium')) | Жоспар |
@@ -385,7 +385,7 @@
 
 | Баған | Түрі | Шектеулер | Сипаттама |
 |---|---|---|---|
-| review_id | INTEGER (identity) | PK | Пікір нөмірі |
+| review_id | SERIAL | PK | Пікір нөмірі |
 | booking_id | INTEGER | FK → bookings.booking_id; NOT NULL | Брондау |
 | client_id | INTEGER | FK → clients.client_id; NOT NULL | Пікір жазған клиент |
 | review_date | DATE | NOT NULL | Күні |

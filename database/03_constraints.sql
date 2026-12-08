@@ -45,25 +45,32 @@ CREATE INDEX idx_reviews_booking        ON reviews (booking_id);
 -- ---------------------------------------------------------------------
 DROP VIEW IF EXISTS v_booking_financials;
 CREATE VIEW v_booking_financials AS
-SELECT x.booking_id, x.client_id, x.tour_id, x.booking_date, x.booking_status,
-       x.participants_cnt, x.gross_amount, x.discount_amount,
-       x.gross_amount - x.discount_amount AS net_amount
-FROM (
-    SELECT b.booking_id, b.client_id, b.tour_id, b.booking_date, b.booking_status,
-           COUNT(bp.participant_id) AS participants_cnt,
-           SUM(bp.unit_price)       AS gross_amount,
-           CASE
-               WHEN d.discount_type = 'percent' THEN ROUND(SUM(bp.unit_price) * d.discount_value / 100, 2)
-               WHEN d.discount_type = 'fixed' AND d.discount_value > SUM(bp.unit_price) THEN SUM(bp.unit_price)
-               WHEN d.discount_type = 'fixed' THEN d.discount_value
-               ELSE 0
-           END AS discount_amount
-    FROM bookings b
-    JOIN booking_participants bp ON bp.booking_id = b.booking_id
-    LEFT JOIN discounts d        ON d.discount_id = b.discount_id
-    GROUP BY b.booking_id, b.client_id, b.tour_id, b.booking_date, b.booking_status,
-             d.discount_type, d.discount_value
-) x;
+SELECT b.booking_id, b.client_id, b.tour_id, b.booking_date, b.booking_status,
+       COUNT(bp.participant_id) AS participants_cnt,
+       SUM(bp.unit_price)       AS gross_amount,
+       -- жеңілдік сомасы: пайыздық немесе тұрақты (тұрақты жеңілдік жалпы сомадан аспайды)
+       CASE
+           WHEN d.discount_type = 'percent' THEN ROUND(SUM(bp.unit_price) * d.discount_value / 100, 2)
+           WHEN d.discount_type = 'fixed' AND d.discount_value > SUM(bp.unit_price) THEN SUM(bp.unit_price)
+           WHEN d.discount_type = 'fixed' THEN d.discount_value
+           ELSE 0
+       END AS discount_amount,
+       -- жеңілдіктен кейінгі сома = жалпы сома - жеңілдік
+       SUM(bp.unit_price) -
+       CASE
+           WHEN d.discount_type = 'percent' THEN ROUND(SUM(bp.unit_price) * d.discount_value / 100, 2)
+           WHEN d.discount_type = 'fixed' AND d.discount_value > SUM(bp.unit_price) THEN SUM(bp.unit_price)
+           WHEN d.discount_type = 'fixed' THEN d.discount_value
+           ELSE 0
+       END AS net_amount
+FROM bookings b
+JOIN booking_participants bp ON bp.booking_id = b.booking_id
+LEFT JOIN discounts d        ON d.discount_id = b.discount_id
+GROUP BY b.booking_id, b.client_id, b.tour_id, b.booking_date, b.booking_status,
+         d.discount_type, d.discount_value;
+
+-- View-ды тексеру: алғашқы 5 брондаудың сомалары
+SELECT * FROM v_booking_financials ORDER BY booking_id LIMIT 5;
 
 -- ---------------------------------------------------------------------
 -- D. Деректер тұтастығын тексеру. Төмендегі сұраныстардың бәрі 0 жол қайтаруы тиіс.
@@ -93,8 +100,8 @@ WHERE c.passport_expiry <= t.return_date;
 -- D4. Брондаушы клиент жолаушылар тізімінде жоқ брондаулар
 SELECT b.booking_id
 FROM bookings b
-WHERE NOT EXISTS (SELECT 1 FROM booking_participants bp
-                  WHERE bp.booking_id = b.booking_id AND bp.client_id = b.client_id);
+LEFT JOIN booking_participants bp ON bp.booking_id = b.booking_id AND bp.client_id = b.client_id
+WHERE bp.participant_id IS NULL;
 
 -- D5. Жеңілдік жарамдылық мерзімінен тыс қолданылған брондаулар
 SELECT b.booking_id

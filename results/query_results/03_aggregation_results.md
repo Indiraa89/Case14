@@ -376,6 +376,7 @@ ORDER BY avg_rating, b.tour_id;
 ## Q3.19. WHERE мен HAVING айырмасы: бір шарт екі жерде
 
 ```sql
+--       (а) WHERE жолдарды топтауға дейін сүзеді: тек 'completed' брондаулар санатындағы клиенттер
 SELECT client_id, COUNT(*) AS completed_cnt
 FROM bookings
 WHERE booking_status = 'completed'

@@ -2,15 +2,17 @@
 
 Бизнес-талдау. Нәтижелер сұраныс файлының өзінен автоматты түрде алынды. Әр кестеде алғашқы 15 жол көрсетілген.
 
-## Q6.1. Ең сұранысқа ие елдер: брондау, жолаушы, түсім, үлес және орын
+## Q6.1. Ең сұранысқа ие елдер: брондау, жолаушы, түсім және түсімдегі үлесі
 
 ```sql
+--      Үлес = ел түсімі * 100 / барлық түсім (барлық түсім ішкі сұраныспен табылады)
 SELECT c.country_name,
        COUNT(*) AS bookings_cnt,
        SUM(v.participants_cnt) AS travelers,
        SUM(v.net_amount) AS revenue,
-       ROUND(100.0 * SUM(v.net_amount) / SUM(SUM(v.net_amount)) OVER (), 1) AS revenue_share_pct,
-       RANK() OVER (ORDER BY SUM(v.participants_cnt) DESC) AS demand_rank
+       ROUND(100.0 * SUM(v.net_amount)
+             / (SELECT SUM(net_amount) FROM v_booking_financials
+                WHERE booking_status IN ('completed', 'confirmed')), 1) AS revenue_share_pct
 FROM v_booking_financials v
 JOIN tours t         ON t.tour_id = v.tour_id
 JOIN tour_packages p ON p.package_id = t.package_id
@@ -24,18 +26,18 @@ LIMIT 10;
 
 Жолдар саны: 10
 
-| country_name | bookings_cnt | travelers | revenue | revenue_share_pct | demand_rank |
-|---|---|---|---|---|---|
-| Turkey | 72 | 180 | 101493499 | 25.4 | 1 |
-| Egypt | 39 | 87 | 50546340 | 12.7 | 2 |
-| United Arab Emirates | 45 | 86 | 43088630 | 10.8 | 3 |
-| Thailand | 30 | 70 | 52874220 | 13.2 | 4 |
-| Georgia | 15 | 37 | 13355255 | 3.3 | 5 |
-| Vietnam | 17 | 34 | 26372566 | 6.6 | 6 |
-| Greece | 12 | 29 | 19319940 | 4.8 | 7 |
-| Kyrgyzstan | 11 | 28 | 6876580 | 1.7 | 8 |
-| Kazakhstan | 16 | 27 | 7585280 | 1.9 | 9 |
-| France | 6 | 15 | 11524880 | 2.9 | 10 |
+| country_name | bookings_cnt | travelers | revenue | revenue_share_pct |
+|---|---|---|---|---|
+| Turkey | 72 | 180 | 101493499 | 25.4 |
+| Egypt | 39 | 87 | 50546340 | 12.7 |
+| United Arab Emirates | 45 | 86 | 43088630 | 10.8 |
+| Thailand | 30 | 70 | 52874220 | 13.2 |
+| Georgia | 15 | 37 | 13355255 | 3.3 |
+| Vietnam | 17 | 34 | 26372566 | 6.6 |
+| Greece | 12 | 29 | 19319940 | 4.8 |
+| Kyrgyzstan | 11 | 28 | 6876580 | 1.7 |
+| Kazakhstan | 16 | 27 | 7585280 | 1.9 |
+| France | 6 | 15 | 11524880 | 2.9 |
 
 ## Q6.2. Ең сұранысқа ие бағыттар: жолаушы саны және бір жолаушыға орташа түсім
 
@@ -74,47 +76,42 @@ LIMIT 10;
 ## Q6.3. Рентабельді турпакеттер: аяқталған турлар бойынша түсім, шығын, пайда және маржа
 
 ```sql
-WITH tour_fin AS (
-    SELECT t.tour_id, t.package_id, t.net_cost_per_person,
-           SUM(v.net_amount) AS revenue,
-           SUM(v.participants_cnt) AS travelers
-    FROM tours t
-    JOIN v_booking_financials v ON v.tour_id = t.tour_id AND v.booking_status = 'completed'
-    WHERE t.tour_status = 'completed'
-    GROUP BY t.tour_id, t.package_id, t.net_cost_per_person
-)
+--      Шығын = жолаушылар саны * бір адамның өзіндік құны (tours.net_cost_per_person)
 SELECT p.package_name,
-       COUNT(*) AS tours_cnt,
-       SUM(f.travelers) AS travelers,
-       SUM(f.revenue) AS revenue,
-       SUM(f.travelers * f.net_cost_per_person) AS direct_cost,
-       SUM(f.revenue) - SUM(f.travelers * f.net_cost_per_person) AS profit,
-       ROUND(100.0 * (SUM(f.revenue) - SUM(f.travelers * f.net_cost_per_person)) / SUM(f.revenue), 1) AS margin_pct,
-       RANK() OVER (ORDER BY SUM(f.revenue) - SUM(f.travelers * f.net_cost_per_person) DESC) AS profit_rank
-FROM tour_fin f
-JOIN tour_packages p ON p.package_id = f.package_id
+       COUNT(DISTINCT t.tour_id) AS tours_cnt,
+       SUM(v.participants_cnt) AS travelers,
+       SUM(v.net_amount) AS revenue,
+       SUM(v.participants_cnt * t.net_cost_per_person) AS direct_cost,
+       SUM(v.net_amount) - SUM(v.participants_cnt * t.net_cost_per_person) AS profit,
+       ROUND(100.0 * (SUM(v.net_amount) - SUM(v.participants_cnt * t.net_cost_per_person))
+             / SUM(v.net_amount), 1) AS margin_pct
+FROM tours t
+JOIN v_booking_financials v ON v.tour_id = t.tour_id
+JOIN tour_packages p        ON p.package_id = t.package_id
+WHERE t.tour_status = 'completed'
+  AND v.booking_status = 'completed'
 GROUP BY p.package_name
-HAVING SUM(f.revenue) > 0
+HAVING SUM(v.net_amount) > 0
 ORDER BY profit DESC, p.package_name
 LIMIT 12;
 ```
 
 Жолдар саны: 12
 
-| package_name | tours_cnt | travelers | revenue | direct_cost | profit | margin_pct | profit_rank |
-|---|---|---|---|---|---|---|---|
-| Antalya Family All-Inclusive | 6 | 102 | 58407269 | 54199000 | 4208269 | 7.2 | 1 |
-| Dubai Winter Escape | 4 | 52 | 23923170 | 21433000 | 2490170 | 10.4 | 2 |
-| Sharm El Sheikh Diving Week | 2 | 16 | 10536040 | 8532000 | 2004040 | 19 | 3 |
-| Phuket Island Classic | 2 | 29 | 21910340 | 19980000 | 1930340 | 8.8 | 4 |
-| Hurghada Red Sea All-Inclusive | 4 | 55 | 31067800 | 29311000 | 1756800 | 5.7 | 5 |
-| Antalya Premium Resort Week | 4 | 51 | 30829450 | 29263000 | 1566450 | 5.1 | 6 |
-| Tbilisi and Batumi Combo | 3 | 37 | 13355255 | 11831000 | 1524255 | 11.4 | 7 |
-| Paris Spring Romance | 2 | 15 | 11524880 | 10085000 | 1439880 | 12.5 | 8 |
-| Sanya Hainan Winter Sun | 2 | 13 | 9650000 | 8258000 | 1392000 | 14.4 | 9 |
-| Crete Aegean Holiday | 3 | 29 | 19319940 | 17940000 | 1379940 | 7.1 | 10 |
-| Dubai and Abu Dhabi Highlights | 2 | 18 | 10320880 | 8970000 | 1350880 | 13.1 | 11 |
-| Nha Trang Sea Break | 3 | 24 | 18002566 | 16688000 | 1314566 | 7.3 | 12 |
+| package_name | tours_cnt | travelers | revenue | direct_cost | profit | margin_pct |
+|---|---|---|---|---|---|---|
+| Antalya Family All-Inclusive | 6 | 102 | 58407269 | 54199000 | 4208269 | 7.2 |
+| Dubai Winter Escape | 4 | 52 | 23923170 | 21433000 | 2490170 | 10.4 |
+| Sharm El Sheikh Diving Week | 2 | 16 | 10536040 | 8532000 | 2004040 | 19 |
+| Phuket Island Classic | 2 | 29 | 21910340 | 19980000 | 1930340 | 8.8 |
+| Hurghada Red Sea All-Inclusive | 4 | 55 | 31067800 | 29311000 | 1756800 | 5.7 |
+| Antalya Premium Resort Week | 4 | 51 | 30829450 | 29263000 | 1566450 | 5.1 |
+| Tbilisi and Batumi Combo | 3 | 37 | 13355255 | 11831000 | 1524255 | 11.4 |
+| Paris Spring Romance | 2 | 15 | 11524880 | 10085000 | 1439880 | 12.5 |
+| Sanya Hainan Winter Sun | 2 | 13 | 9650000 | 8258000 | 1392000 | 14.4 |
+| Crete Aegean Holiday | 3 | 29 | 19319940 | 17940000 | 1379940 | 7.1 |
+| Dubai and Abu Dhabi Highlights | 2 | 18 | 10320880 | 8970000 | 1350880 | 13.1 |
+| Nha Trang Sea Break | 3 | 24 | 18002566 | 16688000 | 1314566 | 7.3 |
 
 ## Q6.4. Маусымдық белсенділік: ұшу айы бойынша жолаушылар мен түсім үлесі
 
@@ -123,7 +120,9 @@ SELECT EXTRACT(MONTH FROM t.departure_date) AS dep_month,
        COUNT(DISTINCT t.tour_id) AS tours_cnt,
        SUM(v.participants_cnt) AS travelers,
        SUM(v.net_amount) AS revenue,
-       ROUND(100.0 * SUM(v.participants_cnt) / SUM(SUM(v.participants_cnt)) OVER (), 1) AS travelers_share_pct
+       ROUND(100.0 * SUM(v.participants_cnt)
+             / (SELECT SUM(participants_cnt) FROM v_booking_financials
+                WHERE booking_status IN ('completed', 'confirmed')), 1) AS travelers_share_pct
 FROM tours t
 JOIN v_booking_financials v ON v.tour_id = t.tour_id
 WHERE v.booking_status IN ('completed', 'confirmed')
@@ -151,20 +150,21 @@ ORDER BY dep_month;
 ## Q6.5. Турлардың толу коэффициенті (load factor), аяқталған турлар
 
 ```sql
-WITH tour_load AS (
+--      Ішкі сұраныс әр турдағы жолаушы санын табады (жолаушысы жоқ тур да LEFT JOIN арқылы қалады),
+--      сыртқы сұраныс оларды турпакет бойынша біріктіреді.
+SELECT p.package_name,
+       COUNT(*) AS tours_cnt,
+       ROUND(100.0 * SUM(l.travelers) / SUM(l.max_participants), 1) AS load_factor_pct,
+       SUM(CASE WHEN 1.0 * l.travelers / l.max_participants >= 0.9 THEN 1 ELSE 0 END) AS sold_out_tours,
+       SUM(CASE WHEN 1.0 * l.travelers / l.max_participants < 0.4 THEN 1 ELSE 0 END) AS weak_tours
+FROM (
     SELECT t.tour_id, t.package_id, t.max_participants,
            COALESCE(SUM(v.participants_cnt), 0) AS travelers
     FROM tours t
     LEFT JOIN v_booking_financials v ON v.tour_id = t.tour_id AND v.booking_status = 'completed'
     WHERE t.tour_status = 'completed'
     GROUP BY t.tour_id, t.package_id, t.max_participants
-)
-SELECT p.package_name,
-       COUNT(*) AS tours_cnt,
-       ROUND(100.0 * SUM(l.travelers) / SUM(l.max_participants), 1) AS load_factor_pct,
-       SUM(CASE WHEN 1.0 * l.travelers / l.max_participants >= 0.9 THEN 1 ELSE 0 END) AS sold_out_tours,
-       SUM(CASE WHEN 1.0 * l.travelers / l.max_participants < 0.4 THEN 1 ELSE 0 END) AS weak_tours
-FROM tour_load l
+) AS l
 JOIN tour_packages p ON p.package_id = l.package_id
 GROUP BY p.package_name
 ORDER BY load_factor_pct DESC, p.package_name
@@ -193,7 +193,8 @@ LIMIT 12;
 ```sql
 SELECT b.cancellation_reason,
        COUNT(*) AS cancelled_cnt,
-       ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 1) AS share_pct,
+       ROUND(100.0 * COUNT(*)
+             / (SELECT COUNT(*) FROM bookings WHERE booking_status = 'cancelled'), 1) AS share_pct,
        SUM(v.net_amount) AS booked_amount
 FROM bookings b
 JOIN v_booking_financials v ON v.booking_id = b.booking_id
@@ -299,50 +300,59 @@ ORDER BY bookings_cnt DESC;
 | visa_on_arrival | 42 | 14 | 33.3 | 0 |
 | domestic | 19 | 0 | 0 | 0 |
 
-## Q6.10. Клиент құндылығы (CLV): шығынға қарай квартильдер бойынша түсім үлесі
+## Q6.10. Клиент құндылығы (CLV): клиенттерді жұмсаған сомасы бойынша топтарға бөлу
 
 ```sql
-WITH spend AS (
-    SELECT client_id, COUNT(*) AS trips, SUM(net_amount) AS spent
-    FROM v_booking_financials
-    WHERE booking_status IN ('completed', 'confirmed')
-    GROUP BY client_id
-), q AS (
-    SELECT client_id, trips, spent, NTILE(4) OVER (ORDER BY spent DESC) AS quartile
-    FROM spend
-)
-SELECT quartile,
+--       Ішкі сұраныс әр клиенттің сапар саны мен сомасын табады, CASE топты анықтайды.
+SELECT clv_group,
        COUNT(*) AS clients_cnt,
        ROUND(AVG(trips), 2) AS avg_trips,
        ROUND(AVG(spent), 0) AS avg_clv,
        SUM(spent) AS revenue,
-       ROUND(100.0 * SUM(spent) / SUM(SUM(spent)) OVER (), 1) AS revenue_share_pct
-FROM q
-GROUP BY quartile
-ORDER BY quartile;
+       ROUND(100.0 * SUM(spent)
+             / (SELECT SUM(net_amount) FROM v_booking_financials
+                WHERE booking_status IN ('completed', 'confirmed')), 1) AS revenue_share_pct
+FROM (
+    SELECT client_id,
+           COUNT(*) AS trips,
+           SUM(net_amount) AS spent,
+           CASE WHEN SUM(net_amount) >= 3000000 THEN '1) 3 млн және одан көп'
+                WHEN SUM(net_amount) >= 1500000 THEN '2) 1,5-3 млн'
+                WHEN SUM(net_amount) >= 800000  THEN '3) 0,8-1,5 млн'
+                ELSE '4) 0,8 млн-нан аз' END AS clv_group
+    FROM v_booking_financials
+    WHERE booking_status IN ('completed', 'confirmed')
+    GROUP BY client_id
+) AS client_spend
+GROUP BY clv_group
+ORDER BY clv_group;
 ```
 
 Жолдар саны: 4
 
-| quartile | clients_cnt | avg_trips | avg_clv | revenue | revenue_share_pct |
+| clv_group | clients_cnt | avg_trips | avg_clv | revenue | revenue_share_pct |
 |---|---|---|---|---|---|
-| 1 | 43 | 2.72 | 4504939 | 193712356 | 48.5 |
-| 2 | 43 | 2.05 | 2505843 | 107751260 | 27 |
-| 3 | 43 | 1.23 | 1439212 | 61886104 | 15.5 |
-| 4 | 42 | 1.21 | 862097 | 36208090 | 9.1 |
+| 1) 3 млн және одан көп | 43 | 2.72 | 4504939 | 193712356 | 48.5 |
+| 2) 1,5-3 млн | 60 | 1.85 | 2254607 | 135276440 | 33.9 |
+| 3) 0,8-1,5 млн | 49 | 1.24 | 1198753 | 58738884 | 14.7 |
+| 4) 0,8 млн-нан аз | 19 | 1.05 | 622638 | 11830130 | 3 |
 
 ## Q6.11. Төленбеген қалдық: расталған және күтудегі брондаулар бойынша ең үлкен берешектер
 
 ```sql
+--       LEFT JOIN шартына тек сәтті және қайтарым емес төлемдер кіреді;
+--       төлемі мүлде жоқ брондау үшін COALESCE 0 береді.
 SELECT v.booking_id, v.client_id, t.departure_date, v.net_amount,
-       COALESCE(SUM(CASE WHEN py.payment_status = 'completed' AND py.payment_type <> 'refund' THEN py.amount END), 0) AS paid_amount,
-       v.net_amount - COALESCE(SUM(CASE WHEN py.payment_status = 'completed' AND py.payment_type <> 'refund' THEN py.amount END), 0) AS outstanding
+       COALESCE(SUM(py.amount), 0) AS paid_amount,
+       v.net_amount - COALESCE(SUM(py.amount), 0) AS outstanding
 FROM v_booking_financials v
 JOIN tours t ON t.tour_id = v.tour_id
 LEFT JOIN payments py ON py.booking_id = v.booking_id
+                     AND py.payment_status = 'completed'
+                     AND py.payment_type <> 'refund'
 WHERE v.booking_status IN ('confirmed', 'pending')
 GROUP BY v.booking_id, v.client_id, t.departure_date, v.net_amount
-HAVING v.net_amount - COALESCE(SUM(CASE WHEN py.payment_status = 'completed' AND py.payment_type <> 'refund' THEN py.amount END), 0) > 0
+HAVING v.net_amount - COALESCE(SUM(py.amount), 0) > 0
 ORDER BY outstanding DESC, v.booking_id
 LIMIT 10;
 ```
@@ -362,13 +372,12 @@ LIMIT 10;
 | 304 | 190 | 2026-12-22 | 1184000 | 355200 | 828800 |
 | 322 | 236 | 2026-12-22 | 1184000 | 355200 | 828800 |
 
-## Q6.12. Айлық таза ақша ағыны және жинақталған сома (қайтарымдар шегеріліп)
+## Q6.12. Айлық таза ақша ағыны (қайтарымдар шегеріліп)
 
 ```sql
 SELECT TO_CHAR(payment_date, 'YYYY-MM') AS pay_month,
-       SUM(CASE WHEN payment_type = 'refund' THEN -amount ELSE amount END) AS net_cash,
-       SUM(SUM(CASE WHEN payment_type = 'refund' THEN -amount ELSE amount END))
-           OVER (ORDER BY TO_CHAR(payment_date, 'YYYY-MM')) AS cumulative_cash
+       COUNT(*) AS payments_cnt,
+       SUM(CASE WHEN payment_type = 'refund' THEN -amount ELSE amount END) AS net_cash
 FROM payments
 WHERE payment_status = 'completed'
 GROUP BY TO_CHAR(payment_date, 'YYYY-MM')
@@ -377,23 +386,23 @@ ORDER BY pay_month;
 
 Жолдар саны: 25
 
-| pay_month | net_cash | cumulative_cash |
+| pay_month | payments_cnt | net_cash |
 |---|---|---|
-| 2024-11 | 4163100 | 4163100 |
-| 2024-12 | 7586800 | 11749900 |
-| 2025-01 | 28189140 | 39939040 |
-| 2025-02 | 11544580 | 51483620 |
-| 2025-03 | 13712940 | 65196560 |
-| 2025-04 | 21173400 | 86369960 |
-| 2025-05 | 14962600 | 101332560 |
-| 2025-06 | 22482025 | 123814585 |
-| 2025-07 | 24952640 | 148767225 |
-| 2025-08 | 15327680 | 164094905 |
-| 2025-09 | 13884000 | 177978905 |
-| 2025-10 | 5044580 | 183023485 |
-| 2025-11 | 18699890 | 201723375 |
-| 2025-12 | 21719470 | 223442845 |
-| 2026-01 | 11237760 | 234680605 |
+| 2024-11 | 6 | 4163100 |
+| 2024-12 | 11 | 7586800 |
+| 2025-01 | 38 | 28189140 |
+| 2025-02 | 17 | 11544580 |
+| 2025-03 | 20 | 13712940 |
+| 2025-04 | 32 | 21173400 |
+| 2025-05 | 21 | 14962600 |
+| 2025-06 | 34 | 22482025 |
+| 2025-07 | 37 | 24952640 |
+| 2025-08 | 25 | 15327680 |
+| 2025-09 | 23 | 13884000 |
+| 2025-10 | 11 | 5044580 |
+| 2025-11 | 23 | 18699890 |
+| 2025-12 | 28 | 21719470 |
+| 2026-01 | 20 | 11237760 |
 
 ## Q6.13. Авиакомпаниялардың уақытылылығы: кешігу үлесі және орташа кешігу
 

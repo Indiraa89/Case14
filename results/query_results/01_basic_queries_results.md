@@ -14,21 +14,21 @@ ORDER BY entry_regime, country_name;
 
 | country_name | iso_code | entry_regime | insurance_mandatory |
 |---|---|---|---|
-| Kazakhstan | KZ | domestic | 0 |
-| Azerbaijan | AZ | visa_free | 0 |
-| China | CN | visa_free | 0 |
-| Georgia | GE | visa_free | 0 |
-| Kyrgyzstan | KG | visa_free | 0 |
-| Maldives | MV | visa_free | 0 |
-| Montenegro | ME | visa_free | 0 |
-| Sri Lanka | LK | visa_free | 0 |
-| Thailand | TH | visa_free | 0 |
-| Turkey | TR | visa_free | 0 |
-| United Arab Emirates | AE | visa_free | 0 |
-| Uzbekistan | UZ | visa_free | 0 |
-| Vietnam | VN | visa_free | 0 |
-| Egypt | EG | visa_on_arrival | 0 |
-| Czechia | CZ | visa_required | 1 |
+| Kazakhstan | KZ | domestic | false |
+| Azerbaijan | AZ | visa_free | false |
+| China | CN | visa_free | false |
+| Georgia | GE | visa_free | false |
+| Kyrgyzstan | KG | visa_free | false |
+| Maldives | MV | visa_free | false |
+| Montenegro | ME | visa_free | false |
+| Sri Lanka | LK | visa_free | false |
+| Thailand | TH | visa_free | false |
+| Turkey | TR | visa_free | false |
+| United Arab Emirates | AE | visa_free | false |
+| Uzbekistan | UZ | visa_free | false |
+| Vietnam | VN | visa_free | false |
+| Egypt | EG | visa_on_arrival | false |
+| Czechia | CZ | visa_required | true |
 
 ## Q1.2. Клиенттер тұратын қалалар (қайталанбайтын мәндер)
 

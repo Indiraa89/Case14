@@ -56,13 +56,13 @@ ORDER BY country_name;
 
 | country_name | entry_regime | insurance_mandatory |
 |---|---|---|
-| Czechia | visa_required | 1 |
-| Egypt | visa_on_arrival | 0 |
-| France | visa_required | 1 |
-| Greece | visa_required | 1 |
-| Italy | visa_required | 1 |
-| Japan | visa_required | 0 |
-| Spain | visa_required | 1 |
+| Czechia | visa_required | true |
+| Egypt | visa_on_arrival | false |
+| France | visa_required | true |
+| Greece | visa_required | true |
+| Italy | visa_required | true |
+| Japan | visa_required | false |
+| Spain | visa_required | true |
 
 ## Q2.4. LIKE: аты «Ai» әріптерінен басталатын Астана клиенттері
 
@@ -89,6 +89,7 @@ ORDER BY last_name, first_name;
 ## Q2.5. Көп шартты сүзу (AND, OR, NOT): белсенді жағалау турлары 600 мың теңгеге дейін
 
 ```sql
+--      немесе 6 күнге дейінгі қалалық турлар, Стамбулдан басқа
 SELECT package_name, tour_type, duration_days, base_price
 FROM tour_packages
 WHERE is_active = TRUE
