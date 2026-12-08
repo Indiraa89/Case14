@@ -1,12 +1,8 @@
--- =====================================================================
--- 03_constraints.sql: қосымша шектеулер, индекстер, есеп беру view-ы және
--- деректер тұтастығын тексеру сұраныстары (PostgreSQL)
--- Файл 02_insert_data.sql орындалғаннан кейін іске қосылады.
--- =====================================================================
+-- Case 14: Travel Agency Management System (Saryarka Voyage турагенттігі)
+-- 3-файл: қосымша шектеулер (ALTER TABLE), индекстер, view және тексеру сұраныстары
+-- 02_insert_data.sql орындалғаннан кейін іске қосылады.
 
--- ---------------------------------------------------------------------
--- A. Кестелер арасындағы бағандарға қатысты қосымша CHECK шектеулері
--- ---------------------------------------------------------------------
+-- A. Қосымша CHECK шектеулері (ALTER TABLE арқылы)
 ALTER TABLE flights
     ADD CONSTRAINT chk_flights_route CHECK (origin_destination_id <> arrival_destination_id);
 ALTER TABLE flights
@@ -18,36 +14,31 @@ ALTER TABLE payments
 ALTER TABLE insurance
     ADD CONSTRAINT chk_insurance_coverage_min CHECK (coverage_amount_eur >= 15000);
 ALTER TABLE tours
-    ADD CONSTRAINT chk_tours_cost_sane CHECK (net_cost_per_person < price_per_person * 2);
+    ADD CONSTRAINT chk_tours_cost CHECK (net_cost_per_person < price_per_person * 2);
 
--- ---------------------------------------------------------------------
--- B. Индекстер (сыртқы кілттер мен жиі қолданылатын сүзгі бағандары)
--- ---------------------------------------------------------------------
-CREATE INDEX idx_destinations_country   ON destinations (country_id);
-CREATE INDEX idx_hotels_destination     ON hotels (destination_id);
-CREATE INDEX idx_packages_destination   ON tour_packages (destination_id);
-CREATE INDEX idx_tours_package          ON tours (package_id);
-CREATE INDEX idx_tours_departure        ON tours (departure_date);
-CREATE INDEX idx_flights_route          ON flights (origin_destination_id, arrival_destination_id);
-CREATE INDEX idx_bookings_client        ON bookings (client_id);
-CREATE INDEX idx_bookings_tour          ON bookings (tour_id);
-CREATE INDEX idx_bookings_date          ON bookings (booking_date);
-CREATE INDEX idx_participants_booking   ON booking_participants (booking_id);
-CREATE INDEX idx_participants_client    ON booking_participants (client_id);
-CREATE INDEX idx_payments_booking       ON payments (booking_id);
-CREATE INDEX idx_payments_date          ON payments (payment_date);
-CREATE INDEX idx_reviews_booking        ON reviews (booking_id);
+-- B. Индекстер (жиі қолданылатын бағандарға)
+CREATE INDEX idx_destinations_country ON destinations (country_id);
+CREATE INDEX idx_hotels_destination ON hotels (destination_id);
+CREATE INDEX idx_packages_destination ON tour_packages (destination_id);
+CREATE INDEX idx_tours_package ON tours (package_id);
+CREATE INDEX idx_tours_departure ON tours (departure_date);
+CREATE INDEX idx_flights_route ON flights (origin_destination_id, arrival_destination_id);
+CREATE INDEX idx_bookings_client ON bookings (client_id);
+CREATE INDEX idx_bookings_tour ON bookings (tour_id);
+CREATE INDEX idx_bookings_date ON bookings (booking_date);
+CREATE INDEX idx_participants_booking ON booking_participants (booking_id);
+CREATE INDEX idx_participants_client ON booking_participants (client_id);
+CREATE INDEX idx_payments_booking ON payments (booking_id);
+CREATE INDEX idx_payments_date ON payments (payment_date);
+CREATE INDEX idx_reviews_booking ON reviews (booking_id);
 
--- ---------------------------------------------------------------------
 -- C. Есеп беру view-ы: брондаудың ақшалай көрсеткіштері.
 --    Жалпы сома кестеде сақталмайды (3NF), ол жолаушылар бағасынан
 --    және жеңілдік ережесінен есептеледі.
--- ---------------------------------------------------------------------
-DROP VIEW IF EXISTS v_booking_financials;
 CREATE VIEW v_booking_financials AS
 SELECT b.booking_id, b.client_id, b.tour_id, b.booking_date, b.booking_status,
        COUNT(bp.participant_id) AS participants_cnt,
-       SUM(bp.unit_price)       AS gross_amount,
+       SUM(bp.unit_price) AS gross_amount,
        -- жеңілдік сомасы: пайыздық немесе тұрақты (тұрақты жеңілдік жалпы сомадан аспайды)
        CASE
            WHEN d.discount_type = 'percent' THEN ROUND(SUM(bp.unit_price) * d.discount_value / 100, 2)
@@ -65,16 +56,14 @@ SELECT b.booking_id, b.client_id, b.tour_id, b.booking_date, b.booking_status,
        END AS net_amount
 FROM bookings b
 JOIN booking_participants bp ON bp.booking_id = b.booking_id
-LEFT JOIN discounts d        ON d.discount_id = b.discount_id
+LEFT JOIN discounts d ON d.discount_id = b.discount_id
 GROUP BY b.booking_id, b.client_id, b.tour_id, b.booking_date, b.booking_status,
          d.discount_type, d.discount_value;
 
 -- View-ды тексеру: алғашқы 5 брондаудың сомалары
 SELECT * FROM v_booking_financials ORDER BY booking_id LIMIT 5;
 
--- ---------------------------------------------------------------------
 -- D. Деректер тұтастығын тексеру. Төмендегі сұраныстардың бәрі 0 жол қайтаруы тиіс.
--- ---------------------------------------------------------------------
 
 -- D1. Тур сыйымдылығынан артық жолаушы жазылған турлар
 SELECT t.tour_id, t.max_participants, COUNT(bp.participant_id) AS booked

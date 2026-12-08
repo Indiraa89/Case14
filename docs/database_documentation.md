@@ -44,7 +44,7 @@
 
 Әр кестеде бастапқы кілт (PK) бар; барлық байланыстар FOREIGN KEY арқылы бекітілген. NOT NULL міндетті бағандарға қойылған, UNIQUE бірегей сәйкестендіргіштерге (паспорт нөмірі, электрондық пошта, промокод, полис нөмірі, транзакция коды, ISO және IATA кодтары), DEFAULT статус және белгі бағандарына, CHECK мәндер диапазондары мен тізімдеріне қолданылады.
 
-Бірнеше баған бойынша бизнес ережелері кесте деңгейінде жазылған: `chk_tour_dates` (оралу күні шығу күнінен кейін), `chk_cancel_consistency` (бас тартылған брондауда күні мен себебі міндетті, ал бас тартылмағанда болмауы тиіс), `chk_discount_period`, `chk_discount_percent` (пайыздық жеңілдік 50%-дан аспайды), `chk_package_group`, `chk_insurance_period`. `03_constraints.sql` файлында рейстің бағыты мен уақытына, паспорт ұзындығына, транзакция кодының форматына қатысты қосымша шектеулер ALTER TABLE арқылы қосылады.
+Бірнеше баған бойынша бизнес ережелері кесте деңгейінде жазылған: `chk_tour_dates` (оралу күні шығу күнінен кейін), `chk_cancel_dates` (бас тарту күні брондау күнінен бұрын болмайды), `chk_discount_period` (жеңілдік мерзімі дұрыс), `chk_package_group` (топтың ең көп саны ең аз санынан кем емес), `chk_insurance_period`. `03_constraints.sql` файлында рейстің бағыты мен уақытына, паспорт ұзындығына, транзакция кодының форматына қатысты қосымша шектеулер ALTER TABLE арқылы қосылады.
 
 Каскадты өшіру тек толық тәуелді жолдарға қолданылады: турпакет өшірілсе, оның қонақүй тізімі, тур өшірілсе, гид тағайындаулары, брондау өшірілсе, жолаушылар тізімі, полис және пікірлер өшіріледі. Төлемдер брондаумен ON DELETE CASCADE арқылы байланыспаған: қаржылық жазбаларды абайсызда жоюға жол берілмейді.
 
@@ -280,8 +280,8 @@
 | first_name | VARCHAR(40) | NOT NULL | Аты |
 | last_name | VARCHAR(50) | NOT NULL | Тегі |
 | gender | CHAR(1) | NOT NULL; CHECK (gender IN ('M', 'F')) | Жынысы (M/F) |
-| birth_date | DATE | NOT NULL; CHECK (birth_date >= DATE '1930-01-01') | Туған күні |
-| email | VARCHAR(100) | UNIQUE; CHECK (email IS NULL OR email LIKE '%_@_%._%') | Электрондық пошта (балаларда жоқ) |
+| birth_date | DATE | NOT NULL; CHECK (birth_date > '1930-01-01') | Туған күні |
+| email | VARCHAR(100) | UNIQUE | Электрондық пошта (балаларда жоқ) |
 | phone | VARCHAR(20) | - | Телефон |
 | city | VARCHAR(40) | NOT NULL | Тұрақты тұратын қаласы |
 | passport_number | VARCHAR(12) | NOT NULL; UNIQUE | Паспорт нөмірі |
@@ -306,7 +306,6 @@
 | max_uses | INTEGER | CHECK (max_uses > 0) | Қолданудың шекті саны |
 | is_active | BOOLEAN | NOT NULL; DEFAULT TRUE | Белсенді ме |
 | (кесте деңгейі) | | CONSTRAINT chk_discount_period CHECK (valid_to >= valid_from) | |
-| (кесте деңгейі) | | CONSTRAINT chk_discount_percent CHECK (discount_type <> 'percent' OR discount_value <= 50) | |
 
 ### bookings
 
@@ -325,7 +324,6 @@
 | cancellation_reason | VARCHAR(30) | CHECK (cancellation_reason IN ('client_request', 'illness', 'visa_refused', 'tour_cancelled', 'schedule_conflict', 'payment_overdue')) | Бас тарту себебі |
 | special_requests | VARCHAR(200) | - | Ерекше тілектер |
 | (кесте деңгейі) | | CONSTRAINT chk_cancel_dates CHECK (cancellation_date IS NULL OR cancellation_date >= booking_date) | |
-| (кесте деңгейі) | | CONSTRAINT chk_cancel_consistency CHECK ( (booking_status = 'cancelled' AND cancellation_date IS NOT NULL AND cancellation_reason IS NOT NULL) OR (booking_status <> 'cancelled' AND cancellation_date IS NULL AND cancellation_reason IS NULL)) | |
 
 ### booking_participants
 
